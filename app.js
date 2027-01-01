@@ -32,7 +32,7 @@ function toggleSave(id){
 }
 function saveButton(c){return `<button class="favorite ${isSaved(c.id)?'on':''}" data-save="${c.id}" aria-pressed="${isSaved(c.id)}" aria-label="${isSaved(c.id)?'Remove from':'Add to'} saved characters">${icon('star',17)}</button>`;}
 function tag(c){return `<span class="tag" style="--faction:${FACTIONS[c.faction].color}">${esc(c.faction)}</span>`;}
-function card(c){return `<article class="card"><a class="card-link" href="#character/${c.id}"><div class="card-art">${botArt(c)}</div><div class="card-body">${tag(c)}<h3>${esc(c.name)}</h3><p>${esc(c.role)} · ${esc(c.alt)}</p></div></a>${saveButton(c)}</article>`;}
+function card(c){return `<article class="card"><a class="card-link" href="#character/${c.id}"><div class="card-art" data-model="${c.id}" data-model-kind="card">${botArt(c)}</div><div class="card-body">${tag(c)}<h3>${esc(c.name)}</h3><p>${esc(c.role)} · ${esc(c.alt)}</p></div></a>${saveButton(c)}</article>`;}
 function factionCard(name){const f=FACTIONS[name];return `<a class="faction-card" style="--faction:${f.color}" href="#characters?faction=${encodeURIComponent(name)}">${emblem(name)}<h3>${name}</h3><p>${esc(f.title)}</p><small>${CHARACTERS.filter(c=>c.faction===name).length} profiles →</small></a>`;}
 function sectionHead(kicker,title,desc,link,label){return `<div class="section-head"><div><div class="eyebrow">${esc(kicker)}</div><h2>${esc(title)}</h2>${desc?`<p>${esc(desc)}</p>`:''}</div>${link?`<a class="text-link" href="${link}">${esc(label)} ${icon('arrow',16)}</a>`:''}</div>`;}
 function hero(){
@@ -42,7 +42,7 @@ function hero(){
     <h1>Robots in<br><span>Disguise</span></h1>
     <p>Explore the Transformers universe through character files, faction histories and stories from Cybertron to Earth.</p>
     <div class="hero-actions"><a class="btn primary" href="#characters">Explore characters ${icon('arrow',17)}</a><a class="btn" href="#factions">Browse factions</a></div>
-    </div><div class="hero-figure" aria-hidden="true">${botArt(c,true)}</div>
+    </div><div class="hero-figure" aria-hidden="true" data-model="${c.id}" data-model-kind="hero">${botArt(c,true)}</div>
     <div class="hero-caption"><div><b>${esc(c.name)}</b><small>${String(featuredIndex+1).padStart(2,'0')} / 04 · FEATURED</small></div>
       <button data-feature="-1" aria-label="Previous featured character">${icon('back',15)}</button><button data-feature="1" aria-label="Next featured character">${icon('arrow',15)}</button></div>
     </section>`;
@@ -74,12 +74,29 @@ function renderGallery(){
   if(gallery.sort==='name')list.sort((a,b)=>a.name.localeCompare(b.name));
   $('resultCount').textContent=list.length+' of '+CHARACTERS.length+' character files';
   $('characterGrid').innerHTML=list.length?list.map(card).join(''):'<div class="empty" style="grid-column:1/-1">No characters match these filters.</div>';
+  hydrateModels();
 }
 function profile(c){
   const related=CHARACTERS.filter(x=>x.faction===c.faction&&x.id!==c.id).slice(0,4);
   return `<a class="back" href="#characters?faction=${encodeURIComponent(c.faction)}">${icon('back',16)} Character files</a>
     ${pageHead('Character record',c.name,c.role+' · '+c.faction)}
-    <div class="profile"><div class="panel profile-art">${botArt(c)}<div class="caption">Original fan illustration</div></div>
+    <div class="profile"><div class="panel profile-art">
+      <div class="model-stage" id="modelStage">
+        ${botArt(c)}
+        <canvas id="modelCanvas" tabindex="0" role="img" aria-label="Interactive 3D model of ${esc(c.name)}. Use arrow keys to rotate and plus or minus to zoom."></canvas>
+        <span class="model-badge" id="modelBadge">3D model</span>
+      </div>
+      <div class="model-controls" id="modelControls">
+        <span class="model-hint">Drag to rotate · Scroll or pinch to zoom</span>
+        <div class="model-buttons">
+          <button class="btn" data-view="out" aria-label="Zoom out">−</button>
+          <button class="btn" data-view="in" aria-label="Zoom in">+</button>
+          <button class="btn" data-view="spin" aria-pressed="false">Auto rotate</button>
+          <button class="btn" data-view="reset">Reset view</button>
+        </div>
+      </div>
+      <div class="caption" id="modelCaption">Original 3D fan model</div>
+    </div>
       <div class="stack"><section class="panel"><h2>Field profile</h2><p>${esc(c.summary)}</p><p style="margin-top:10px">${esc(c.note)}</p>
       <div class="facts"><div class="fact"><small>Faction</small><b>${esc(c.faction)}</b></div><div class="fact"><small>Role</small><b>${esc(c.role)}</b></div>
       <div class="fact"><small>Alternate form</small><b>${esc(c.alt)}</b></div><div class="fact"><small>Record ID</small><b>${c.id.toUpperCase()}</b></div></div>
@@ -121,6 +138,7 @@ function route(){
   return {page,id,params:new URLSearchParams(q)};
 }
 function render(){
+  unmountViewer();
   const r=route(),c=r.page==='character'?CHARACTERS.find(x=>x.id===r.id):null;
   const active=r.page==='character'?'characters':r.page;
   $('nav').innerHTML=NAV.map(([p,l,ic])=>`<a class="${p===active?'active':''}" href="#${p}" ${p===active?'aria-current="page"':''}>${icon(ic,16)}${l}</a>`).join('');
@@ -138,6 +156,8 @@ function render(){
   }
   $('main').innerHTML=`<div class="wrap content">${html||pageHead('Archive notice','Record not found','Return to the overview to continue.')+ '<a class="btn" href="#overview">Return home</a>'}</div>`;
   if(r.page==='characters')renderGallery();
+  hydrateModels();
+  if(c)mountViewer(c);
   document.title=(c?c.name+' · ':'')+'Cybertron Archive';
 }
 function onRoute(){
