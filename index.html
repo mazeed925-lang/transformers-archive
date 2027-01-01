@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a101a">
+  <meta name="description" content="Explore an independent Transformers fan archive of characters, factions and stories.">
+  <title>Cybertron Archive · Transformers Fan Database</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="data.js"></script>
+  <script defer src="art.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="header">
+    <div class="header-inner wrap">
+      <a href="#overview" class="brand" aria-label="Cybertron Archive home">
+        <span class="brand-mark" id="brandMark"></span>
+        <span class="brand-name">CYBERTRON<span>ARCHIVE</span><small>TRANSFORMERS FAN DATABASE</small></span>
+      </a>
+      <nav id="nav" aria-label="Main navigation"></nav>
+      <div class="header-actions">
+        <button class="icon-btn" data-action="search" aria-label="Search archive" title="Search archive" id="searchButton"></button>
+        <a class="icon-btn" href="#saved" aria-label="Saved characters" title="Saved characters" id="savedButton"></a>
+      </div>
+    </div>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <footer class="footer"><div class="wrap footer-inner"><span><b>CYBERTRON ARCHIVE</b> · Independent fan project</span><a href="#about">About & sources</a><span>Transformers and related marks belong to their respective owners.</span></div></footer>
+  <dialog id="searchDialog" aria-labelledby="searchTitle">
+    <div class="dialog-head"><h2 id="searchTitle">Search archive</h2><button class="icon-btn" data-action="close-search" aria-label="Close search">×</button></div>
+    <input type="search" id="globalSearch" placeholder="Search characters, factions or stories…" autocomplete="off">
+    <div id="searchResults"></div>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
