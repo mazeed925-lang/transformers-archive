@@ -61,6 +61,34 @@ const Cybertron3D = (() => {
       }
       emit(p,n,ix,pos,rot,col,rough);
     }
+    // Beveled polygon armor has flat machined faces and separate edge normals.
+    function plate(xy,z,depth,col,b=.025,rough=.4){
+      const center=xy.reduce((a,p)=>[a[0]+p[0]/xy.length,a[1]+p[1]/xy.length],[0,0]);
+      const inner=xy.map(([x,y])=>{
+        const d=Math.hypot(x-center[0],y-center[1])||1;
+        return [x+(center[0]-x)*b/d,y+(center[1]-y)*b/d,z];
+      });
+      const rim=xy.map(([x,y])=>[x,y,z-b]),back=xy.map(([x,y])=>[x,y,z-depth]);
+      const points=[],normals=[],indices=[];
+      function face(poly,n){
+        const k=points.length;
+        points.push(...poly);normals.push(...poly.map(()=>n));
+        for(let i=1;i<poly.length-1;i++)indices.push(k,k+i,k+i+1);
+      }
+      face(inner,[0,0,1]);face(back,[0,0,-1]);
+      for(let i=0;i<xy.length;i++){
+        const j=(i+1)%xy.length;
+        for(const q of [[inner[i],inner[j],rim[j],rim[i]],[rim[i],rim[j],back[j],back[i]]]){
+          let n=norm(cross(sub(q[1],q[0]),sub(q[2],q[0])));
+          const mid=q.reduce((a,p)=>a.map((v,k)=>v+p[k]/4),[0,0,0]);
+          if(dot(n,[mid[0]-center[0],mid[1]-center[1],q[0]===inner[i] ? .02 : 0])<0)n=n.map(v=>-v);
+          face(q,n);
+        }
+      }
+      emit(points,normals,indices,[0,0,0],[0,0,0],col,rough);
+    }
+    const panel=(x,y,s,coords,z,d,col,b=.025,rough=.4)=>
+      plate(coords.map(([u,v])=>[x+s*u,y+v]),z,d,col,b,rough);
     const front=[pi/2,0,0],side=[0,0,pi/2];
     const bolt=(x,y,z,r=.035)=>{
       cyl([x,y,z],r,.035,edge,front,r,12);
@@ -86,16 +114,17 @@ const Cybertron3D = (() => {
     // Layered breastplates, inset windows and fasteners.
     for(const s of [-1,1]){
       const x=s*.34*wide;
-      box([x,2.94,.46],[.61*wide,.55,.21],secondary,.06,[0,s*.10,s*-.045]);
-      box([x,2.98,.575],[.49*wide,.38,.065],black,.035,[0,s*.10,s*-.045]);
       const window=['prime','bee','command','medic'].includes(ch.form);
-      box([x,3.00,.616],[.40*wide,.27,.045],window?glass:main,.025,[0,s*.10,s*-.045],1,window?.13:.42);
+      panel(x,2.94,s,[[-.30,.15],[-.22,.29],[.24,.26],[.31,.12],[.27,-.23],[-.22,-.28],[-.31,-.15]],.59,.19,main,.035,.31);
+      panel(x,2.99,s,[[-.25,.13],[-.19,.21],[.21,.18],[.25,.09],[.22,-.17],[-.21,-.19]],.625,.052,black,.018);
+      panel(x,3.00,s,[[-.21,.11],[-.16,.16],[.18,.14],[.21,.07],[.18,-.13],[-.18,-.15]],.65,.036,window?glass:secondary,.018,window?.12:.34);
       if(window){
-        box([x-s*.10,3.02,.647],[.018,.22,.012],'#678495',.004,[0,0,-.22]);
+        box([x-s*.10,3.02,.663],[.014,.21,.012],'#678495',.004,[0,0,-.22]);
         box([x,2.68,.53],[.43*wide,.045,.065],steel,.014);
       }else{
-        for(let j=0;j<3;j++)box([x,2.91+j*.075,.652],[.30*wide,.028,.028],dark,.01);
+        for(let j=0;j<3;j++)box([x,2.91+j*.075,.669],[.30*wide,.022,.022],dark,.008,[0,0,s*.08]);
       }
+      for(let j=0;j<3;j++)box([x+s*(j-1)*.10,2.735,.615],[.067,.015,.015],edge,.004,[0,0,s*.05]);
       bolt(x+s*.21,2.75,.60,.027);
       box([s*.51*wide,2.45,.34],[.22,.28,.22],main,.04,[0,0,s*.20]);
       // Back panels remain visible when the model is turned.
@@ -109,26 +138,32 @@ const Cybertron3D = (() => {
     // Helmet and inset face.
     box([0,headY,0],[.61,.61,.54],main,.13,[0,0,0],.90);
     box([0,3.76,.245],[.51,.26,.13],dark,.048);
-    box([0,4.00,.02],[.22,.13,.49],secondary,.042);
-    box([0,3.94,.27],[.14,.16,.10],steel,.034);
+    plate([[-.29,3.91],[-.19,4.025],[.19,4.025],[.29,3.91],[.24,3.85],[-.24,3.85]],.29,.11,main,.022,.30);
+    box([0,4.00,.02],[.18,.10,.47],secondary,.03);
+    plate([[-.09,3.91],[-.075,4.04],[.075,4.04],[.09,3.91],[0,3.87]],.335,.065,secondary,.018,.30);
     if(ch.form==='cyclops'){
       cyl([0,3.76,.34],.105,.08,edge,front);
       cyl([0,3.76,.39],.067,.04,glow,front,.067,20,.12);
     }else if(['visor','bee'].includes(ch.form)){
       box([0,3.76,.33],[.43,.105,.07],glow,.035,[0,0,0],1,.14);
     }else for(const s of [-1,1]){
-      box([s*.145,3.76,.337],[.19,.085,.055],glow,.025,[0,0,s*.16],.86,.15);
+      panel(0,3.76,s,[[.045,.01],[.23,.065],[.24,-.015],[.065,-.055]],.368,.038,glow,.012,.15);
+      panel(0,3.82,s,[[.025,.00],[.20,.065],[.27,.03],[.21,-.015],[.045,-.035]],.38,.08,main,.014,.28);
     }
     const mask=['prime','command','tyrant','medic','heavy'].includes(ch.form);
-    box([0,3.56,.27],[.43,.27,.21],mask?steel:edge,.055,[0,0,0],1.10);
+    plate([[-.235,3.67],[-.14,3.70],[0,3.66],[.14,3.70],[.235,3.67],[.19,3.48],[0,3.40],[-.19,3.48]],.395,.19,mask?steel:edge,.026,.30);
     if(mask){
-      box([0,3.55,.39],[.04,.22,.045],silver,.015);
-      for(const s of [-1,1])box([s*.14,3.55,.38],[.055,.17,.045],edge,.016,[0,0,s*.22]);
+      plate([[-.055,3.67],[.055,3.67],[.042,3.47],[0,3.43],[-.042,3.47]],.424,.047,silver,.012,.25);
+      for(const s of [-1,1]){
+        panel(s*.14,3.56,s,[[-.05,.10],[.045,.12],[.06,-.03],[.00,-.095],[-.04,-.07]],.415,.04,edge,.013,.32);
+        box([s*.15,3.56,.429],[.018,.12,.015],dark,.005,[0,0,s*.22]);
+      }
     }else{
       box([0,3.53,.39],[.23,.035,.035],dark,.012);
       box([0,3.60,.39],[.065,.09,.07],steel,.018);
     }
     for(const s of [-1,1]){
+      panel(0,3.72,s,[[.22,.16],[.32,.12],[.34,-.04],[.26,-.18],[.21,-.12]],.315,.12,main,.018,.32);
       cyl([s*.32,3.69,0],.13,.11,edge,side,.13,12);
       cyl([s*.38,3.69,0],.075,.045,secondary,side,.075,12);
       if(['prime','command','fins','crest','tyrant','dino'].includes(ch.form)){
@@ -139,14 +174,20 @@ const Cybertron3D = (() => {
       cyl([sx,3.03,0],.23,.30,dark,side,.23,20);
       box([s*(.91*wide),3.10,.01],[.49,.43,.65],main,.085,[0,0,s*-.07],1.12);
       box([s*(.91*wide),3.31,.01],[.43,.095,.57],secondary,.032);
-      box([s*(.91*wide),3.10,.34],[.38,.28,.055],secondary,.025);
+      panel(s*(.91*wide),3.10,s,[[-.23,.07],[-.16,.19],[.18,.15],[.23,.04],[.17,-.15],[-.17,-.17]],.385,.09,main,.024,.31);
+      panel(s*(.91*wide),3.10,s,[[-.16,.06],[-.11,.12],[.13,.10],[.16,.02],[.12,-.10],[-.13,-.11]],.404,.035,secondary,.013,.36);
       for(let j=-1;j<=1;j++)box([s*(.91*wide)+j*.09,3.10,.374],[.035,.15,.025],dark,.009,[0,0,-.18]);
       bolt(s*(1.07*wide),3.02,.38,.026);
       box([s*(.99*wide),2.70,0],[.34,.48,.39],edge,.07,[0,0,s*.10]);
+      for(const dx of [-.095,.095]){
+        cyl([s*.99*wide+dx,2.69,.19],.036,.34,steel);
+        cyl([s*.99*wide+dx,2.57,.19],.049,.12,dark);
+      }
       cyl([s*(1.02*wide),2.46,0],.17,.34,dark,side);
       box([s*(1.04*wide),2.20,.02],[.44,.55,.48],main,.075,[0,0,s*.08],1.05);
-      box([s*(1.04*wide),2.23,.27],[.32,.38,.085],secondary,.035);
-      for(let j=0;j<3;j++)box([s*(1.04*wide),2.11+j*.11,.32],[.22,.026,.025],edge,.009);
+      panel(s*(1.04*wide),2.23,s,[[-.19,.16],[-.12,.27],[.17,.20],[.21,-.13],[.13,-.26],[-.16,-.22]],.32,.11,main,.028,.32);
+      panel(s*(1.04*wide),2.23,s,[[-.13,.12],[-.08,.19],[.12,.14],[.14,-.13],[-.10,-.17]],.35,.045,secondary,.018,.34);
+      for(let j=0;j<3;j++)box([s*(1.04*wide),2.12+j*.095,.365],[.20,.022,.018],edge,.006);
       cyl([s*(1.06*wide),1.91,.02],.13,.14,steel);
       box([s*(1.06*wide),1.76,.04],[.33,.27,.35],dark,.045);
       for(let j=0;j<4;j++){
@@ -155,16 +196,18 @@ const Cybertron3D = (() => {
       // Thighs, knee pivots, shin armor and feet.
       box([s*.29,1.75,0],[.37,.30,.43],dark,.06);
       box([s*.31,1.46,.01],[.40,.54,.45],steel,.07,[0,0,s*.035]);
-      box([s*.31,1.49,.24],[.30,.39,.09],main,.035);
+      panel(s*.31,1.49,s,[[-.16,.16],[-.10,.23],[.14,.19],[.16,-.12],[.07,-.21],[-.14,-.18]],.30,.09,main,.023,.30);
       cyl([s*.32,1.15,0],.19,.45,dark,side);
-      box([s*.32,1.14,.23],[.35,.25,.23],secondary,.055);
+      panel(s*.32,1.14,s,[[-.18,.06],[-.12,.15],[.13,.13],[.19,.02],[.11,-.13],[-.12,-.14]],.36,.20,secondary,.024,.32);
       bolt(s*.32,1.14,.36,.035);
       box([s*.33,.69,0],[.43,.72,.48],main,.075,[0,0,0],.87);
-      box([s*.33,.72,.26],[.31,.57,.10],secondary,.035,[0,0,0],.83);
-      for(let j=0;j<3;j++)box([s*.33,.55+j*.13,.32],[.22,.035,.025],edge,.009);
+      panel(s*.33,.72,s,[[-.19,.25],[-.11,.35],[.15,.30],[.20,.11],[.14,-.30],[-.12,-.33]],.32,.10,secondary,.028,.32);
+      panel(s*.33,.75,s,[[-.10,.18],[-.06,.25],[.10,.20],[.11,-.08],[.05,-.23],[-.08,-.24]],.34,.03,main,.012,.35);
+      for(let j=0;j<3;j++)box([s*.33,.55+j*.11,.352],[.16,.018,.018],edge,.005);
       box([s*.33,.25,0],[.30,.24,.36],dark,.04);
       box([s*.33,.14,.13],[.48,.23,.76],secondary,.065);
       box([s*.33,.20,.38],[.42,.14,.30],main,.04);
+      for(const dx of [-.12,.12])box([s*.33+dx,.279,.39],[.013,.012,.19],edge,.004);
       box([s*.33,.045,.13],[.49,.07,.77],dark,.025);
       if(['Truck','Car','Sports car','Police car','Armored vehicle'].some(v=>ch.alt.toLowerCase().includes(v.toLowerCase()))){
         wheel(s*.57,.72,-.12,.21,s);
@@ -173,6 +216,26 @@ const Cybertron3D = (() => {
       if(wing||['dino','crest','tyrant'].includes(ch.form)){
         box([s*.68,3.13,-.39],[.27,.98,.19],secondary,.055,[0,0,s*-.55],.42);
         box([s*.81,3.17,-.44],[.25,.80,.13],main,.04,[0,0,s*-.60],.40);
+      }
+      bolt(s*.56,3.17,.45,.024);
+      bolt(s*(.91*wide),3.22,.41,.022);
+      bolt(s*(1.04*wide),2.04,.36,.021);
+      bolt(s*.33,.93,.34,.022);
+      for(let j=0;j<2;j++)box([s*(.47+j*.055),2.48,.46],[.024,.10,.025],dark,.008,[0,0,s*-.15]);
+    }
+    if(ch.form==='bee'){
+      for(const s of [-1,1])box([s*.38,3.96,-.05],[.06,.27,.10],secondary,.018,[0,0,s*-.25],.55);
+    }
+    if(wing){
+      for(const s of [-1,1]){
+        box([s*.78,3.15,-.55],[.18,.84,.15],steel,.025,[0,0,s*-.56],.55);
+        box([s*.91,3.21,-.58],[.13,.65,.12],secondary,.024,[0,0,s*-.58],.48);
+      }
+    }
+    if(['beast','dino'].includes(ch.form)){
+      for(const s of [-1,1]){
+        panel(0,3.70,s,[[.21,.18],[.34,.32],[.37,.13],[.27,.02]],.22,.16,secondary,.018,.32);
+        panel(s*.34,2.98,s,[[-.20,.11],[.08,.20],[.22,.02],[.12,-.16],[-.15,-.15]],.69,.055,main,.023,.30);
       }
     }
     return new Float32Array(out);
@@ -192,6 +255,19 @@ const Cybertron3D = (() => {
   }
   const vertexSource='attribute vec3 aPos; attribute vec3 aNormal; attribute vec3 aColor; attribute float aRough; uniform mat4 uVP; varying vec3 vPos; varying vec3 vNormal; varying vec3 vColor; varying float vRough; void main(){vPos=aPos;vNormal=aNormal;vColor=aColor;vRough=aRough;gl_Position=uVP*vec4(aPos,1.0);}';
   const fragmentSource='precision mediump float; varying vec3 vPos; varying vec3 vNormal; varying vec3 vColor; varying float vRough; uniform vec3 uEye; void main(){ if(vRough<0.0){float d=length(vPos.xz);float fade=1.0-smoothstep(2.0,7.0,d);float gx=abs(fract(vPos.x*2.0+0.5)-0.5);float gz=abs(fract(vPos.z*2.0+0.5)-0.5);float grid=1.0-smoothstep(0.0,0.035,min(gx,gz));float sh=exp(-2.6*(vPos.x*vPos.x+1.8*vPos.z*vPos.z));vec3 c=mix(vec3(0.12,0.19,0.25),vec3(0.30,0.49,0.60),grid*0.55);c*=1.0-sh*0.78;gl_FragColor=vec4(c,fade*0.85);return;} vec3 n=normalize(vNormal);vec3 v=normalize(uEye-vPos);vec3 l=normalize(vec3(0.45,0.85,0.70));vec3 rim=normalize(vec3(-0.75,0.4,-0.6));vec3 fill=normalize(vec3(-0.8,0.15,0.55));float key=max(dot(n,l),0.0);float back=max(dot(n,rim),0.0);float f=max(dot(n,fill),0.0);float sp=pow(max(dot(n,normalize(l+v)),0.0),mix(85.0,15.0,vRough));float sr=pow(max(dot(n,normalize(rim+v)),0.0),25.0);float brush=0.985+0.015*sin(vPos.y*210.0+sin(vPos.x*43.0));vec3 ambient=mix(vec3(0.19,0.23,0.29),vec3(0.32,0.38,0.45),n.y*0.5+0.5);vec3 c=vColor*(ambient+key*vec3(0.78,0.73,0.66)+f*vec3(0.18,0.28,0.38)+back*vec3(0.20,0.40,0.56))*brush; c+=sp*vec3(0.48,0.47,0.44)*(1.0-vRough*0.5)+sr*vec3(0.18,0.35,0.48);gl_FragColor=vec4(c,1.0);}';
+  const detailedFragment=fragmentSource
+    .replace('precision mediump float;','#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n')
+    .replace('gl_FragColor=vec4(c,1.0);',`
+      vec3 refl=reflect(-v,n);
+      float neutral=1.0-smoothstep(0.08,0.34,max(max(vColor.r,vColor.g),vColor.b)-min(min(vColor.r,vColor.g),vColor.b));
+      float strip=smoothstep(0.58,0.72,refl.y)*(1.0-smoothstep(0.78,0.91,refl.y));
+      float fres=pow(1.0-max(dot(n,v),0.0),3.0);
+      c+=vec3(0.22,0.30,0.37)*strip*(0.12+neutral*0.28);
+      c+=vec3(0.13,0.19,0.25)*fres*(0.35+neutral*0.40);
+      float grain=fract(sin(dot(floor(vPos*240.0),vec3(12.9898,78.233,37.719)))*4375.5453);
+      c*=0.965+0.055*grain;
+      gl_FragColor=vec4(c,1.0);
+    `);
   function create(canvas){
     const gl=canvas.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:true});
     if(!gl)return null;
@@ -203,7 +279,7 @@ const Cybertron3D = (() => {
     let program;
     try{
       program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vertexSource));
-      gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragmentSource));gl.linkProgram(program);
+      gl.attachShader(program,shader(gl.FRAGMENT_SHADER,detailedFragment));gl.linkProgram(program);
       if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
     }catch(e){return null;}
     gl.useProgram(program);
